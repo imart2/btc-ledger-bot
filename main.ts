@@ -94,7 +94,13 @@ function applyPending(s: AssetState, t: number, open: bigint): void {
   const p = s.pending;
   s.pending = null;
   if (p === null) return;
-  if (t !== p.t + STEP_MS) return; // rejected: no fill, nothing changes
+  if (t !== p.t + STEP_MS) {
+    // Rejected: the asset had no candle at the next step, so no fill happens.
+    // A buy's committed BTC must be released, or pendingBuySpend would keep
+    // counting BTC that was never spent and block later entries.
+    if (p.side === 'buy') pendingBuySpend -= p.spend;
+    return;
+  }
   if (p.side === 'buy') {
     pendingBuySpend -= p.spend;
     const qty = (((p.spend * FEE_NUM) / FEE_DEN) * PICO) / open;
